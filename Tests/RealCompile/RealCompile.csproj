@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compiles the mount against the real s&box assemblies, mirroring the csproj the editor generates.
+    Pass the folder holding them: dotnet build -p:SboxManaged="C:/Program Files (x86)/Steam/steamapps/common/sbox/bin/managed"
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>False</AllowUnsafeBlocks>
+    <DefineConstants>SANDBOX</DefineConstants>
+    <RootNamespace>Sandbox</RootNamespace>
+    <OutputType>Library</OutputType>
+    <NoWarn>1701;1702;1591</NoWarn>
+    <SandboxHostMigration>true</SandboxHostMigration>
+    <!-- Turns on Sandbox.Generator's code generation, which the s&box compiler does for packages: among other things
+         it marks components that override OnUpdate/OnFixedUpdate so the scene calls them. Without it they never tick. -->
+    <SandboxCodegen>true</SandboxCodegen>
+    <SboxManaged Condition="'$(SboxManaged)' == ''">/mnt/user-data/uploads/managed</SboxManaged>
+  </PropertyGroup>
+  <!--
+    Metadata s&box's mount loader reads from a prebuilt mount DLL in <sbox>/mounts/<Name>/ (the same attributes
+    Facepunch's build stamps into package.local.quake.dll). Without "Ident" the game skips the DLL silently.
+    Build the installable DLL with: dotnet build -c Release -p:AssemblyName=package.local.crueltysquad
+  -->
+  <PropertyGroup>
+    <SboxEngineVersion Condition="'$(SboxEngineVersion)' == ''">34</SboxEngineVersion>
+    <SboxEngineMinorVersion Condition="'$(SboxEngineMinorVersion)' == ''">1</SboxEngineMinorVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="Ident" Value="local.crueltysquad" />
+    <AssemblyMetadata Include="EngineVersion" Value="$(SboxEngineVersion)" />
+    <AssemblyMetadata Include="EngineMinorVersion" Value="$(SboxEngineMinorVersion)" />
+    <AssemblyMetadata Include="CompileTime" Value="$([System.DateTime]::UtcNow.ToString('o'))" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Sandbox.Internal.GlobalGameNamespace" Static="true" />
+    <Compile Include="../../Godot/Code/**/*.cs" />
+    <Analyzer Include="$(SboxManaged)/Sandbox.CodeUpgrader.dll" />
+    <Analyzer Include="$(SboxManaged)/Sandbox.Generator.dll" />
+    <CompilerVisibleProperty Include="SandboxHostMigration" />
+    <CompilerVisibleProperty Include="SandboxCodegen" />
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="ProjectDir" />
+    <Reference Include="$(SboxManaged)/Sandbox.System.dll" />
+    <Reference Include="$(SboxManaged)/Sandbox.Engine.dll" />
+    <Reference Include="$(SboxManaged)/Sandbox.Filesystem.dll" />
+    <Reference Include="$(SboxManaged)/Sandbox.Reflection.dll" />
+    <Reference Include="$(SboxManaged)/Sandbox.Mounting.dll" />
+    <Reference Include="$(SboxManaged)/Microsoft.AspNetCore.Components.dll" />
+  </ItemGroup>
+</Project>

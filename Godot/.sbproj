@@ -1,0 +1,21 @@
+{
+  "Title": "Cruelty Squad",
+  "Type": "mount",
+  "Org": "local",
+  "OrgTitle": null,
+  "Ident": "crueltysquad",
+  "Schema": 1,
+  "IncludeSourceFiles": false,
+  "Resources": null,
+  "PublishUsedAssetsOnly": false,
+  "PackageReferences": [],
+  "EditorReferences": null,
+  "Mounts": [
+    "crueltysquad"
+  ],
+  "IsStandaloneOnly": false,
+  "AI": {
+    "EnableMcpCommunication": true
+  },
+  "Metadata": {}
+}

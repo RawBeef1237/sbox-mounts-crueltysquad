@@ -1,0 +1,37 @@
+
+# This file describes files and paths that should not be tracked by Git version control
+# https://git-scm.com/docs/gitignore
+
+# Auto-generated code editor files
+*/.vs/*
+.vs/
+*/.vscode/*
+*.slnx
+*.user
+*.csproj
+*idea
+*/obj
+*/bin
+*/Properties/*
+*/code/obj/*
+*/code/Properties/*
+*launchSettings.json
+
+# Auto-generated asset related files
+*/.sbox/*
+*.generated.*
+*.*_c
+*.los
+*.vpk
+# Test harness build output and results
+Tests/**/bin/
+Tests/**/obj/
+Tests/.harness/
+Tests/out/
+
+# Game content: never publish anything from Cruelty Squad itself
+*.pck
+/SKILL.md
+
+# The test projects are kept (the line *.csproj above is for the editor's generated project)
+!Tests/**/*.csproj
