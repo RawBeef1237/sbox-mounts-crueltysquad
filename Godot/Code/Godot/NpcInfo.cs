@@ -89,6 +89,28 @@ public sealed class NpcInfo
 	/// <summary>Its Enemy_Melee_Weapon's toxic: a bite (the fleshrat's) poisons the player (set_toxic()).</summary>
 	public bool ToxicBite { get; init; }
 
+	/// <summary>
+	/// Acid_Spray_Weapon.gd (the flower): each AI_shoot() lobs an Acid_Ball.tscn from Body/Rotation_Helper/Weapon instead of
+	/// firing a gun, with no sound. <see cref="AcidForward"/> is how far ahead of the body that is.
+	/// </summary>
+	public bool AcidSpray { get; init; }
+	public float AcidForward { get; init; }
+
+	/// <summary>
+	/// flesh_rat.gd (the zombies, the fleshrat): it walks right up to the player and stops to bite within this many metres
+	/// (attack_distance), rather than at an engage distance.
+	/// </summary>
+	public float? AttackDistance { get; init; }
+
+	/// <summary>flesh_rat.gd's anim_speed: how fast its Walk plays.</summary>
+	public float WalkRate { get; init; } = 1;
+
+	/// <summary>
+	/// flesh_rat.gd's immortal (the zombies): dead, it lies there for 200 ticks, then plays Undie and gets up with 50 health
+	/// again. It never comes apart.
+	/// </summary>
+	public bool Immortal { get; init; }
+
 	/// <summary>Body/Muzzleflash (muzzleflash.tscn) in the scene's root space, shown for a moment on each shot; null if it has none.</summary>
 	public GdTransform? MuzzleFlash { get; init; }
 
@@ -150,6 +172,8 @@ public sealed class NpcInfo
 		// flesh_rat.gd (the zombies) has no melee flag: it always fights with its Enemy_Melee_Weapon.
 		var rat = body?["script"] is GdResourceRef { External: true, Path: { } bodyScript } && bodyScript.EndsWith( "flesh_rat.gd", StringComparison.OrdinalIgnoreCase );
 		var melee = Body( "melee" ) is true || rat;
+		var acid = weapon?["script"] is GdResourceRef { External: true, Path: { } weaponScript } && weaponScript.EndsWith( "Acid_Spray_Weapon.gd", StringComparison.OrdinalIgnoreCase );
+		var rotationHelper = nodes.FirstOrDefault( n => n.Path == "Body/Rotation_Helper" );
 
 		// weapon.gd on an NPC moves every gun from W_BLACKJACK up one place (the list gained the blackjack later).
 		int? weaponIndex = null;
@@ -236,6 +260,11 @@ public sealed class NpcInfo
 			Burst = Body( "burst" ) is true,
 			BurstSize = (int)Num( Body( "burst_size" ), 15 ),
 			Melee = melee,
+			AcidSpray = acid,
+			AcidForward = acid && rotationHelper?["transform"] is GdTransform rh ? -rh.Origin.Z : 0,
+			AttackDistance = rat ? Num( Body( "attack_distance" ), 1 ) : null,
+			WalkRate = rat ? Num( Body( "anim_speed" ), 1 ) : 1,
+			Immortal = rat && Body( "immortal" ) is true,
 			MeleeDamage = melee ? Num( weapon?["damage"], 75 ) : 0,
 			MeleeRange = meleeRange,
 			AttackSound = attack?["stream"] is GdResourceRef { External: true } att ? att.Path : null,
@@ -243,7 +272,7 @@ public sealed class NpcInfo
 			Rotate = Body( "rotate" ) is not false,
 			Weapon = Root( "civilian" ) is true ? null : weaponIndex,
 			DoubleMg = weapon?["double_mg"] is true,
-			FireSound = melee ? null : fire?["stream"] is GdResourceRef { External: true } fs ? fs.Path : null,
+			FireSound = melee || acid ? null : fire?["stream"] is GdResourceRef { External: true } fs ? fs.Path : null,
 			FirePitch = Num( fire?["pitch_scale"], 1 ),
 			FireUnitSize = Num( fire?["unit_size"], 1 ),
 			PainSound = pain?["stream"] is GdResourceRef { External: true } ps ? ps.Path : null,

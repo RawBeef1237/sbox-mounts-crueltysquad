@@ -106,6 +106,18 @@ public sealed partial class CrueltySquadWeapon : BaseCombatWeapon
 	bool Scoped => _zoom && WeaponId is "sniper" or "mauser" or "ar";
 	float ScopeFov => WeaponId == "ar" ? 15 : 10;
 
+	/// <summary>The Abscess Ironworks Lux (weapon.gd's light()): each shot is a piercing ball of light (CrueltySquadLightBullet).</summary>
+	[Property, Group( "Cruelty Squad" )] public bool LightGun { get; set; }
+
+	/// <summary>Where its light stops in a wall (BigHole.tscn).</summary>
+	[Property, Group( "Cruelty Squad" )] public DecalDefinition LightHoleDecal { get; set; }
+
+	/// <summary>The kick is rand_range(0, Kick) a shot rather than all of it.</summary>
+	[Property, Group( "Cruelty Squad" )] public bool RandomKick { get; set; }
+
+	/// <summary>Each shot rolls the gun to a random ± this many radians (player_weapon.rotation.z).</summary>
+	[Property, Group( "Cruelty Squad" )] public float ShotRoll { get; set; }
+
 	/// <summary>The RPO-80 (weapon.gd's flamethrower()): each shot is a ball of fire; the roar loops while the trigger's held.</summary>
 	[Property, Group( "Cruelty Squad" )] public bool Flamethrower { get; set; }
 	[Property, Group( "Cruelty Squad" )] public Texture FlameTexture { get; set; }
@@ -407,13 +419,36 @@ public sealed partial class CrueltySquadWeapon : BaseCombatWeapon
 			}
 		}
 
+		// light(): from LIGHT/Position3D (0.97 m ahead, 0.15 m right, 0.23 m down; the gun slides left while aiming) at
+		// 60 m/s towards Front_Pos_Helper, 55.3 m out along the aim, so the rounds close in on the middle of the view.
+		// Where a wall is nearer than the muzzle, it starts at the wall.
+		if ( LightGun && !IsProxy )
+		{
+			var look = Rotation.LookAt( aim.Forward );
+			var slide = ViewModel.IsValid() && ViewModel.GetComponent<CrueltySquadViewModel>() is { } lightView ? lightView.AimSlideNow : 0;
+			var muzzle = aim.Position + aim.Forward * 0.966f * Inch + look.Right * (0.153f - slide) * Inch + look.Down * 0.231f * Inch;
+			var reach = Scene.Trace.Ray( aim.Position, muzzle ).IgnoreGameObjectHierarchy( GameObject.Root ).WithoutTags( "trigger", "water", "debris", "player" ).Run();
+			if ( reach.Hit )
+				muzzle = reach.EndPosition - aim.Forward * 2;
+			var target = aim.Position + aim.Forward * 55.3106f * Inch;
+			CrueltySquadLightBullet.Fire( Scene, muzzle, (target - muzzle).Normal * 60 * Inch, Owner?.GameObject ?? GameObject.Root, GameObject, true,
+				LightHoleDecal ?? GameResource.Load<DecalDefinition>( $"mount://crueltysquad/{CrueltySquadMount.BigHoleDecal}" ) );
+		}
+
+		// player_weapon.rotation.z = rand_range(-roll, roll).
+		if ( ShotRoll > 0 && ViewModel.IsValid() && ViewModel.GetComponent<CrueltySquadViewModel>() is { } rollView )
+			rollView.RollShot( Random.Shared.Float( -ShotRoll, ShotRoll ) );
+
 		// rocket_launcher(): from the gun, straight along the aim.
 		if ( RocketLauncher && !IsProxy )
 			CrueltySquadRocket.Fire( Scene, aim.Position + aim.Forward * 24, aim.Forward, ExplosionKit, Owner?.GameObject ?? GameObject.Root );
 
 		// rotation.x -= kick on the game's camera: the view tips up and stays there.
 		if ( Kick > 0 && Owner is { } owner && owner.IsValid() && !owner.IsProxy )
-			owner.EyeAngles = owner.EyeAngles.WithPitch( owner.EyeAngles.pitch - Kick * 180f / MathF.PI );
+		{
+			var kick = RandomKick ? Random.Shared.Float( 0, Kick ) : Kick;
+			owner.EyeAngles = owner.EyeAngles.WithPitch( owner.EyeAngles.pitch - kick * 180f / MathF.PI );
+		}
 	}
 
 	protected override void OnEnabled()
@@ -976,8 +1011,8 @@ public sealed partial class CrueltySquadWeapon : BaseCombatWeapon
 	/// <summary>The DNA scrambler leaves DNA_Decal.tscn (and its slap) instead of a bullet hole.</summary>
 	protected override void OnShootImpact( in ShotEffect shot )
 	{
-		if ( RocketLauncher || GasLauncher || Bore || Dart || Flamethrower )
-			return; // the rocket, the grenade, the bore, the dart and the fire make their own mess
+		if ( RocketLauncher || GasLauncher || Bore || Dart || Flamethrower || LightGun )
+			return; // the rocket, the grenade, the bore, the dart, the fire and the light make their own mess
 
 		if ( !Scrambler )
 		{

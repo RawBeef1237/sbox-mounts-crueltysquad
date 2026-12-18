@@ -77,6 +77,18 @@ public sealed partial class CrueltySquadNpc : Component, Component.IDamageable
 	[Property, Group( "Sounds" )] public SoundEvent FireSound { get; set; }
 	[Property, Group( "Sounds" )] public SoundEvent PainSound { get; set; }
 	[Property, Group( "Sounds" )] public SoundEvent AttackSound { get; set; }
+
+	/// <summary>Acid_Spray_Weapon.gd (the flower): it lobs acid balls from this far ahead of it, every tick, instead of shooting.</summary>
+	[Property, Group( "Behaviour" )] public bool AcidSpray { get; set; }
+	[Property, Group( "Behaviour" )] public float AcidForward { get; set; }
+	[Property, Group( "Behaviour" )] public Model AcidBallModel { get; set; }
+	[Property, Group( "Behaviour" )] public Texture AcidTexture { get; set; }
+
+	/// <summary>flesh_rat.gd's immortal (the zombies): it gets up again 200 ticks after it dies, with 50 health (Undie).</summary>
+	[Property, Group( "Behaviour" )] public bool Immortal { get; set; }
+
+	/// <summary>flesh_rat.gd: it walks (at this rate) after the player, rather than running; 0 for everyone else.</summary>
+	[Property, Group( "Behaviour" )] public float WalkRate { get; set; }
 	[Property, Group( "Sounds" )] public SoundEvent FootstepSound { get; set; }
 
 	/// <summary>flesh_rat.gd's Chatter: the zombies' gurgle, over and over while alive and a player is within 20 m.</summary>
@@ -284,9 +296,10 @@ public sealed partial class CrueltySquadNpc : Component, Component.IDamageable
 		var headshot = part == HitPart.Head && amount > 0.5f && !_bored;
 		amount *= part switch { HitPart.Head => 2, HitPart.Legs => 0.5f, _ => 1 };
 
-		// Armour turns bullets away entirely (soul.damage() returns); it only gives to piercing rounds, which aren't in
-		// yet. Gas gets through. A head shot still kills.
-		if ( Armor > 0 && !poison )
+		// Armour turns bullets away entirely (soul.damage() returns); it only gives to piercing rounds (piercing_damage:
+		// the Lux's light). Gas gets through. A head shot still kills.
+		var piercing = damage.Tags?.Has( "piercing" ) ?? false;
+		if ( Armor > 0 && !poison && !piercing )
 		{
 			AlertNearby();
 			if ( !headshot )
@@ -747,6 +760,9 @@ public sealed partial class CrueltySquadNpc : Component, Component.IDamageable
 	{
 		CrueltySquadKillFeed.Report( Scene, DisplayName, _killer, _killWeapon, _killTags );
 		IsDead = true;
+		_undying = false;
+		// immortal_death_time: 200 ticks.
+		_reviveAt = 200 / 30f;
 		_knockedOut = _gettingUp = false;
 		Play( Random.Shared.Int( 0, 1 ) == 0 ? "Death1" : "Death2", loop: false );
 		_velocity = Vector3.Zero;
@@ -759,7 +775,10 @@ public sealed partial class CrueltySquadNpc : Component, Component.IDamageable
 			// The body lies down: keep a low hitbox for gibbing it, out of the way of what falls on it.
 			Hitbox.Tags.Add( "debris" );
 			if ( Hitbox is CapsuleCollider capsule )
+			{
+				_standingEnd ??= capsule.End;
 				capsule.End = capsule.Start + Vector3.Up * 0.1f;
+			}
 		}
 		GameObject.Tags.Add( "debris" );
 
@@ -767,6 +786,44 @@ public sealed partial class CrueltySquadNpc : Component, Component.IDamageable
 
 		if ( PoisonDeath )
 			Invoke( 1, PoisonBurst );
+	}
+
+	Vector3? _standingEnd;
+	TimeUntil _reviveAt;
+	TimeUntil _undieDone;
+	bool _undying;
+
+	/// <summary>
+	/// flesh_rat.gd, immortal and dead for 200 ticks: dead = false, the dead body's collision off and the torso's on,
+	/// health 50, and Undie. Until Undie is over it doesn't move or attack.
+	/// </summary>
+	void Revive()
+	{
+		IsDead = false;
+		Health = 50;
+		_velocity = Vector3.Zero;
+		if ( Controller.IsValid() )
+			Controller.Enabled = true;
+		if ( Hitbox.IsValid() )
+		{
+			Hitbox.Tags.Remove( "debris" );
+			if ( Hitbox is CapsuleCollider capsule && _standingEnd is { } end )
+				capsule.End = end;
+		}
+		GameObject.Tags.Remove( "debris" );
+
+		_undying = true;
+		var length = 1f;
+		Play( "Undie", loop: false, restart: true );
+		try
+		{
+			if ( Renderer.IsValid() && Renderer.Sequence is { } sequence && _anim == "Undie" )
+				length = MathF.Max( sequence.Duration, 0.1f );
+		}
+		catch ( NullReferenceException )
+		{
+		}
+		_undieDone = length;
 	}
 
 	/// <summary>
@@ -1000,6 +1057,21 @@ public sealed partial class CrueltySquadNpc : Component, Component.IDamageable
 		if ( IsDead )
 		{
 			FallOnly( dt );
+			if ( Immortal && !_gibbed && _reviveAt )
+				Revive();
+			return;
+		}
+
+		// Getting up (Undie): velocity *= 0.9 a tick, and nothing else until it's over.
+		if ( _undying )
+		{
+			_velocity = _velocity.WithX( _velocity.x * MathF.Pow( 0.9f, dt * 30 ) ).WithY( _velocity.y * MathF.Pow( 0.9f, dt * 30 ) );
+			Move( dt );
+			if ( _undieDone )
+			{
+				_undying = false;
+				Play( "Idle", restart: true );
+			}
 			return;
 		}
 
@@ -1254,7 +1326,14 @@ public sealed partial class CrueltySquadNpc : Component, Component.IDamageable
 
 		if ( Melee )
 		{
-			Play( "Idle" );
+			// flesh_rat.gd keeps playing Attack while the player's in reach; other melee enemies stand idle between blows.
+			if ( WalkRate > 0 && Animations.Contains( "Attack" ) )
+			{
+				if ( _anim != "Attack" )
+					Play( "Attack" );
+			}
+			else
+				Play( "Idle" );
 			if ( distance <= MeleeRange + 0.5f && _nextMelee )
 				Strike();
 			return;
@@ -1314,6 +1393,17 @@ public sealed partial class CrueltySquadNpc : Component, Component.IDamageable
 		if ( !_nextShot )
 			return;
 		_nextShot = WeaponDelay;
+
+		// Acid_Spray_Weapon.gd's AI_shoot(), every physics tick: Attack (if it has one) and an Acid_Ball.tscn from the
+		// weapon, along the aim, at 10 m/s.
+		if ( AcidSpray )
+		{
+			_nextShot = 1 / 30f;
+			Play( "Attack" );
+			var from = origin + Rotation.FromYaw( _lookYaw ).Forward * AcidForward * Inch;
+			CrueltySquadAcidBall.Throw( Scene, from, Rotation.LookAt( AimPoint - from ), GameObject, AcidBallModel, AcidTexture );
+			return;
+		}
 
 		// flamethrower(): a ball of fire every 0.025 s from the gun at 40 m/s plus the body's own speed.
 		if ( WeaponId == "flamethrower" )
@@ -1486,8 +1576,14 @@ public sealed partial class CrueltySquadNpc : Component, Component.IDamageable
 		_lookYaw = LerpYaw( _lookYaw, Rotation.LookAt( dir ).Yaw(), Math.Clamp( 5 * dt, 0, 1 ) );
 		WorldRotation = Rotation.FromYaw( _lookYaw );
 
-		var walk = !_spotted && !run && Animations.Contains( "Walk" );
-		Play( walk ? "Walk" : "Run", rate: _spotted ? 2 : 1 );
+		// flesh_rat.gd walks after the player: Walk at its anim_speed.
+		if ( WalkRate > 0 && Animations.Contains( "Walk" ) )
+			Play( "Walk", rate: WalkRate );
+		else
+		{
+			var walk = !_spotted && !run && Animations.Contains( "Walk" );
+			Play( walk ? "Walk" : "Run", rate: _spotted ? 2 : 1 );
+		}
 
 		_footstep += dt;
 		if ( _footstep > 0.35f && FootstepSound is not null )

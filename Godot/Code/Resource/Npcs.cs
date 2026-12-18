@@ -223,7 +223,17 @@ public sealed partial class CrueltySquadMount
 		npc.FleeHealth = info.FleeHealth;
 		npc.GibHealth = info.GibHealth;
 		npc.MoveSpeed = info.MoveSpeed;
-		npc.EngageDistance = info.EngageDistance;
+		// flesh_rat.gd stops for nothing short of its attack_distance.
+		npc.EngageDistance = info.AttackDistance ?? info.EngageDistance;
+		npc.WalkRate = info.AttackDistance is not null ? info.WalkRate : 0;
+		npc.Immortal = info.Immortal;
+		if ( info.AcidSpray )
+		{
+			npc.AcidSpray = true;
+			npc.AcidForward = info.AcidForward;
+			npc.AcidBallModel = Model.Load( $"mount://{Ident}/{AcidBallModelPath}" );
+			npc.AcidTexture = FlameTexture;
+		}
 		npc.ReactionTime = info.ReactionTime;
 		npc.Burst = info.Burst;
 		npc.BurstSize = info.BurstSize;

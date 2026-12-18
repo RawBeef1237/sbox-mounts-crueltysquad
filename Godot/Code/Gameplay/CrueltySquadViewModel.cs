@@ -74,6 +74,17 @@ public sealed partial class CrueltySquadViewModel : BaseWeaponModel
 
 	float _aimSlide;
 
+	/// <summary>Where Player_Weapon has slid to so far (eased towards <see cref="AimSlide"/>), in Godot metres.</summary>
+	public float AimSlideNow => _aimSlide;
+
+	float _shotRoll;
+
+	/// <summary>
+	/// A shot rolls the gun (weapon.gd: player_weapon.rotation.z = rand_range(...)), about Player_Weapon's own pivot and
+	/// axis; it eases back by lerp(rotation.z, 0, 0.8) every physics tick.
+	/// </summary>
+	public void RollShot( float radians ) => _shotRoll = radians;
+
 	/// <summary>Radians the spinner has turned about its pivot's z (the game's rotation.z).</summary>
 	public float SpinAngle { get; set; }
 
@@ -383,6 +394,17 @@ public sealed partial class CrueltySquadViewModel : BaseWeaponModel
 		_aimSlide += (AimSlide - _aimSlide) * Math.Clamp( 5 * Time.Delta, 0, 1 );
 		var rotation = Rotation.FromPitch( tilt ) * Facing;
 		var position = Slide() + rotation * PropModels.ToSbox( new Godot.GdVector3( _aimSlide, 0, 0 ) );
+
+		// The shot's roll, about Player_Weapon's origin (-0.135, -0.078, 0.312 on the rig, slid by the aim) and its z.
+		_shotRoll *= MathF.Pow( 0.2f, Math.Max( Time.Delta, 0 ) * 30 );
+		if ( MathF.Abs( _shotRoll ) > 0.0001f )
+		{
+			var pivot = PropModels.ToSbox( new Godot.GdVector3( -0.135f + _aimSlide, -0.078f, 0.312f ) );
+			var axis = PropModels.ToSbox( new Godot.GdVector3( 0, 0, 1 ) ).Normal;
+			var roll = Rotation.FromAxis( axis, _shotRoll * 180f / MathF.PI );
+			position += rotation * (pivot - roll * pivot);
+			rotation *= roll;
+		}
 
 		// Undo the camera's sway: the gun sits where the camera would be without it.
 		if ( Sway is { } sway )

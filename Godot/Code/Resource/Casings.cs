@@ -23,6 +23,10 @@ public sealed partial class CrueltySquadMount
 	public const string BombletScene = "Entities/Bullets/Explosive_Grenade_Impact.tscn";
 	public const string BombletModelPath = "weapons/rl/bomblet.vmdl";
 
+	/// <summary>Acid_Ball.tscn: the flower's acid ball (acidball.obj in acidball.png).</summary>
+	public const string AcidBallScene = "Entities/Bullets/Acid_Ball.tscn";
+	public const string AcidBallModelPath = "npcs/flower/acid_ball.vmdl";
+
 	CrueltySquadExplosionKit _explosionKit;
 
 	/// <summary>The rocket launcher's explosion: Explosion1.png flashes, missile_explosion.wav, the flying loop, the bomblet.</summary>

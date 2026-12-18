@@ -1,3 +1,4 @@
+using System.Linq;
 namespace CrueltySquad;
 
 /// <summary>
@@ -40,7 +41,7 @@ public sealed record CrueltySquadWeaponInfo
 	{
 		"shotgun" or "autoshotgun" or "shock" => CrueltySquadMount.ShellScenes[1],
 		"sniper" => CrueltySquadMount.ShellScenes[2],
-		"ar" or "mkr" or "vag72" or "nailer" or "radgun" or "bore" or "tranq" or "flamethrower" => null,
+		"ar" or "mkr" or "vag72" or "nailer" or "radgun" or "bore" or "tranq" or "flamethrower" or "light" => null,
 		"dna" => CrueltySquadMount.ShellScenes[3],
 		_ => CrueltySquadMount.ShellScenes[0],
 	};
@@ -121,6 +122,19 @@ public sealed record CrueltySquadWeaponInfo
 
 	/// <summary>How far each shot tips the view up (the game takes it off the camera's pitch).</summary>
 	public float Kick { get; init; }
+
+	/// <summary>The kick is rand_range(0, Kick) a shot rather than all of it (the Lux).</summary>
+	public bool RandomKick { get; init; }
+
+	/// <summary>Each shot rolls the gun to a random ± this many radians (player_weapon.rotation.z), easing back at once.</summary>
+	public float ShotRoll { get; init; }
+
+	/// <summary>
+	/// Whether a mesh on the rig is one of the weapon's: by its node name, or, for one whose name others share (the Lux's
+	/// green dot, a plain "MeshInstance"), by the end of its path on the rig ("LIGHT/MeshInstance").
+	/// </summary>
+	public bool HasPart( Godot.SkinnedPart part ) => Parts.Contains( part.Node )
+		|| Parts.Any( p => p.Contains( '/' ) && (part.Part.Source?.EndsWith( "/" + p, System.StringComparison.Ordinal ) ?? false) );
 
 	/// <summary>
 	/// Seconds between pulling the trigger and the shot going off, with the fire animation playing from the pull (the
@@ -322,6 +336,18 @@ public static class CrueltySquadWeapons
 			Index = 26, Id = "nailer", Class = CrueltySquadWeaponClass.Sidearm, Icon = "Textures/Menu/Weapon_Buttons/nailer.png", Title = "Parasonic MP-1 Nailer", Parts = ["Nailer"],
 			IdleAnimation = "Pistol_Idle", FireAnimation = "Pistol_Fire", Sound = Pistol, SoundPitch = 3.59f, MagazinePitchOffset = null,
 			Damage = 10, Delay = 0.01f, Automatic = true, Magazine = 100, MaxAmmo = 200, RecoilPerShot = 0.002f, Kick = 0.001f,
+		},
+		new()
+		{
+			// light(): no bullet. Every 0.1 s while the trigger's held, a ball of light (Light_Bullet.tscn on
+			// MissileKinematic.gd, piercing) leaves the gun's LIGHT/Position3D at 60 m/s for the point 55 m out on the aim
+			// (Front_Pos_Helper), and does 150 through armour to each body in its way, up to ten (CrueltySquadLightBullet).
+			// Each shot tips the view up by 0-0.03 rad and rolls the gun ±0.1 rad. Its animations are "Nogun", which the
+			// rig doesn't have, so the gun holds still; no flash, no shell. Light_Sound: lightgun.wav.
+			Index = 28, Id = "light", Class = CrueltySquadWeaponClass.Primary, Icon = "Textures/Menu/Weapon_Buttons/light.png",
+			Title = "Abscess Ironworks Lux ff374f727ce9d6d6e93be0793733c321", Parts = ["LIGHT", "LIGHT/MeshInstance"],
+			Sound = "Sfx/lightgun.wav", MagazinePitchOffset = null,
+			Damage = 0, Delay = 0.1f, Automatic = true, Magazine = 30, MaxAmmo = 90, Kick = 0.03f, RandomKick = true, ShotRoll = 0.1f,
 		},
 	];
 

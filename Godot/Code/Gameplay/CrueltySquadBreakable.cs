@@ -5,7 +5,7 @@ namespace CrueltySquad;
 /// <summary>
 /// A breakable level brush (Scripts/Destructible.gd and its kin: glass, vents, crates). It has 100 health like in the
 /// game; when that runs out it plays the game's break sound, throws out a few chunks in its own material and is removed.
-/// Armored ones (Destructible_Armored.gd) only take piercing damage in the game; here they only break to explosions.
+/// Armored ones (Destructible_Armored.gd) only take piercing damage in the game (the Lux's light); here explosions break them too.
 /// </summary>
 public sealed class CrueltySquadBreakable : Component, Component.IDamageable
 {
@@ -34,7 +34,7 @@ public sealed class CrueltySquadBreakable : Component, Component.IDamageable
 		if ( _broken || damage.Damage <= 0 )
 			return;
 
-		if ( Armored && !(damage.IsExplosion || damage.Tags.Has( "explosion" ) || damage.Tags.Has( "blast" )) )
+		if ( Armored && !(damage.IsExplosion || damage.Tags.Has( "explosion" ) || damage.Tags.Has( "blast" ) || damage.Tags.Has( "piercing" )) )
 			return;
 
 		Health -= damage.Damage;

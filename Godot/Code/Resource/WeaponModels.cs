@@ -64,7 +64,7 @@ public sealed partial class CrueltySquadMount
 		// A spinning part is drawn on its own (GetWeaponSpinModel), so it can turn.
 		var parts = new HashSet<string>( weapon.Parts.Where( p => p != weapon.SpinPart ).Concat( CrueltySquadWeapons.Arms ) );
 		var animations = new HashSet<string>( new[] { weapon.IdleAnimation, weapon.FireAnimation, weapon.CycleAnimation }.Where( a => a is not null ) );
-		return SkinnedModels.Build( this, name, WeaponRig, p => parts.Contains( p.Node ), animations, a => a == weapon.IdleAnimation, ArmMaterial );
+		return SkinnedModels.Build( this, name, WeaponRig, p => parts.Contains( p.Node ) || (p.Node != weapon.SpinPart && weapon.HasPart( p )), animations, a => a == weapon.IdleAnimation, ArmMaterial );
 	} );
 
 	/// <summary>The rig's piece for a weapon's spinning part, in the space of the node it turns about.</summary>
@@ -123,7 +123,7 @@ public sealed partial class CrueltySquadMount
 		var turn = new GdTransform( new GdBasis( new( -1, 0, 0 ), new( 0, 1, 0 ), new( 0, 0, -1 ) ), new() );
 
 		var geometry = new PropGeometry();
-		foreach ( var skinned in rig.Parts.Where( p => weapon.Parts.Contains( p.Node ) ) )
+		foreach ( var skinned in rig.Parts.Where( p => weapon.HasPart( p ) ) )
 		{
 			var part = skinned.Part;
 			var positions = new GdVector3[part.Positions.Length];
@@ -185,7 +185,7 @@ public sealed partial class CrueltySquadMount
 			var rig = WeaponRig;
 			var pose = PoseAt( rig, rig.Animations.FirstOrDefault( a => a.Name == weapon.IdleAnimation ), 0 );
 			var points = new List<GdVector3>();
-			foreach ( var skinned in rig.Parts.Where( p => weapon.Parts.Contains( p.Node ) ) )
+			foreach ( var skinned in rig.Parts.Where( p => weapon.HasPart( p ) ) )
 			{
 				for ( var v = 0; v < skinned.Part.Positions.Length; v++ )
 					points.Add( GdMath.Apply( pose[skinned.Bones[v * 4]], skinned.Part.Positions[v] ) );

@@ -207,6 +207,8 @@ sealed class WeaponPrefabFileLoader( CrueltySquadWeaponInfo weapon ) : WeaponPre
 		gun.RecoilPerShot = w.RecoilPerShot;
 		gun.PelletSpread = w.PelletSpread;
 		gun.Kick = w.Kick;
+		gun.RandomKick = w.RandomKick;
+		gun.ShotRoll = w.ShotRoll;
 		gun.FireDelay = w.FireDelay;
 		// The trigger-to-trigger time stays the game's: part of it is the wait before the shot.
 		if ( w.FireDelay > 0 )
@@ -262,6 +264,13 @@ sealed class WeaponPrefabFileLoader( CrueltySquadWeaponInfo weapon ) : WeaponPre
 			gun.Ballistics = gun.Ballistics with { Damage = 0, Range = 1, Force = 0 };
 			gun.FlameTexture = Host.FlameTexture;
 			gun.CrackleSound = Host.CrackleSound;
+		}
+
+		if ( w.Id == "light" )
+		{
+			gun.LightGun = true;
+			gun.Ballistics = gun.Ballistics with { Damage = 0, Range = 1, Force = 0 };
+			gun.LightHoleDecal = GameResource.Load<DecalDefinition>( $"mount://{Host.Ident}/{CrueltySquadMount.BigHoleDecal}" );
 		}
 
 		if ( w.Id == "tranq" )

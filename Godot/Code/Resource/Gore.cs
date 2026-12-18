@@ -9,6 +9,7 @@ public sealed partial class CrueltySquadMount
 	public const string BloodSplatterDecal = "decals/crueltysquad/blood_splatter.decal";
 	public const string FleshSlapSound = "sounds/crueltysquad/flesh_slap.sound";
 	public const string DnaDecal = "decals/crueltysquad/dna.decal";
+	public const string BigHoleDecal = "decals/crueltysquad/bighole.decal";
 	public const string CancerBallModel = "npcs/cancerball.vmdl";
 	public const string CancerBallScene = "Cancerball.tscn";
 
@@ -50,9 +51,16 @@ public sealed partial class CrueltySquadMount
 		// DNA_Decal.tscn: vomit.png on a plane 0.19 m across, where a DNA scrambler round lands.
 		context.Add( ResourceType.GameResource, DnaDecal, new BloodDecalLoader( "Textures/Decals/vomit.png", 0.19f ) );
 
+		// BigHole.tscn: bighole.png on a 1 m plane, where a piercing round (the Lux's light) stops in a wall.
+		context.Add( ResourceType.GameResource, BigHoleDecal, new BloodDecalLoader( "Textures/Decals/bighole.png", 1 ) );
+
 		// The rocket's bomblet.
 		if ( GodotFiles.Load( BombletScene ) is not null )
 			context.Add( ResourceType.Model, BombletModelPath, new GibModelLoader( BombletScene ) { Flags = ResourceFlags.DeveloperOnly } );
+
+		// The flower's acid ball.
+		if ( GodotFiles.Load( AcidBallScene ) is not null )
+			context.Add( ResourceType.Model, AcidBallModelPath, new GibModelLoader( AcidBallScene ) { Flags = ResourceFlags.DeveloperOnly } );
 
 		// Cancerball.tscn: the flesh2.png ball the scrambler's tumours are built of.
 		if ( GodotFiles.Load( CancerBallScene ) is not null )

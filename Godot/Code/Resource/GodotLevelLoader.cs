@@ -246,6 +246,9 @@ sealed class GodotLevelLoader : SceneLoader<CrueltySquadMount>
 			box.Static = true;
 			box.IsTrigger = true;
 
+			// No splash going in or out, as in the game (the sandbox game's WaterVolume would add one).
+			go.AddComponent<CrueltySquadQuietWater>();
+
 			go.Enabled = true;
 		}
 	}
