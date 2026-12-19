@@ -8,6 +8,7 @@ namespace CrueltySquad;
 public sealed partial class CrueltySquadAcid : Sandbox.Internal.IUpdateSubscriber, Sandbox.Internal.IFixedUpdateSubscriber { }
 public sealed partial class CrueltySquadAcidBall : Sandbox.Internal.IFixedUpdateSubscriber { }
 public sealed partial class CrueltySquadBillboards : Sandbox.Internal.IUpdateSubscriber { }
+public sealed partial class CrueltySquadBloodJet : Sandbox.Internal.IUpdateSubscriber { }
 public sealed partial class CrueltySquadBomblet : Sandbox.Internal.IFixedUpdateSubscriber { }
 public sealed partial class CrueltySquadBore : Sandbox.Internal.IUpdateSubscriber, Sandbox.Internal.IFixedUpdateSubscriber { }
 public sealed partial class CrueltySquadBurn : Sandbox.Internal.IFixedUpdateSubscriber { }
@@ -28,6 +29,7 @@ public sealed partial class CrueltySquadHealthFlash : Sandbox.Internal.IUpdateSu
 public sealed partial class CrueltySquadLevelAnimator : Sandbox.Internal.IUpdateSubscriber { }
 public sealed partial class CrueltySquadLightBullet : Sandbox.Internal.IFixedUpdateSubscriber { }
 public sealed partial class CrueltySquadMusic : Sandbox.Internal.IUpdateSubscriber { }
+public sealed partial class CrueltySquadNavDoors : Sandbox.Internal.IUpdateSubscriber { }
 public sealed partial class CrueltySquadNpc : Sandbox.Internal.IUpdateSubscriber, Sandbox.Internal.IFixedUpdateSubscriber { }
 public sealed partial class CrueltySquadQuietWater : Sandbox.Internal.IUpdateSubscriber { }
 public sealed partial class CrueltySquadRadiationBeam : Sandbox.Internal.IUpdateSubscriber { }

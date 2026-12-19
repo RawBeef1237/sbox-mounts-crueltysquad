@@ -18,6 +18,9 @@ public sealed partial class CrueltySquadMount
 
 	/// <summary>Explosion1.png, Fire.tres's flame.</summary>
 	public const string FlameTexturePath = "weapons/particles/explosion1.vtex";
+
+	/// <summary>blood.png: the flecks a hit throws (Blood_Particle.tscn).</summary>
+	public const string BloodFleckTexturePath = "gore/particles/blood.vtex";
 	public Texture FlameTexture => Texture.Load( $"mount://{Ident}/{FlameTexturePath}" );
 
 	/// <summary>Fire_Child's crackle: fire1.wav, unit size 8.3.</summary>

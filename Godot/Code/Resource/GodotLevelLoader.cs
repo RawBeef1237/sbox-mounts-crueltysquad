@@ -448,6 +448,10 @@ sealed class GodotLevelLoader : SceneLoader<CrueltySquadMount>
 		var go = new GameObject( false, brush.Name ) { Parent = world, WorldPosition = center };
 		go.AddComponent<ModelRenderer>().Model = model;
 
+		// Off the navmesh (CrueltySquadNavDoors): NPCs path through the doorway, shut or open.
+		go.Tags.Add( CrueltySquadNavDoors.Tag );
+		world.GetOrAddComponent<CrueltySquadNavDoors>();
+
 		var collider = go.AddComponent<ModelCollider>();
 		collider.Model = model;
 		collider.Surface = surface;

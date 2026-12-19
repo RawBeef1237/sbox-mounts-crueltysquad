@@ -135,6 +135,7 @@ public sealed partial class CrueltySquadMount : BaseGameMount
 			context.Add( ResourceType.Model, FlechetteModelPath, new FlechetteModelLoader() { Flags = ResourceFlags.DeveloperOnly } );
 			context.Add( ResourceType.Texture, DartPuffTexturePath, new WeaponIconLoader( "Textures/Particles/shine.png" ) { Flags = ResourceFlags.DeveloperOnly } );
 			context.Add( ResourceType.Texture, FlameTexturePath, new WeaponIconLoader( "Textures/Particles/Explosion1.png" ) { Flags = ResourceFlags.DeveloperOnly } );
+			context.Add( ResourceType.Texture, BloodFleckTexturePath, new WeaponIconLoader( "Textures/Decals/blood.png" ) { Flags = ResourceFlags.DeveloperOnly } );
 			foreach ( var shell in ShellScenes )
 				context.Add( ResourceType.Model, ShellModelPath( shell ), new ShellModelLoader( shell ) { Flags = ResourceFlags.DeveloperOnly } );
 			foreach ( var weapon in CrueltySquadWeapons.All )
