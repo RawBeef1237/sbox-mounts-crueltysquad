@@ -42,11 +42,7 @@ public sealed class TrueTypeFont
 		for ( var i = 0; i < count; i++ )
 		{
 			var at = i * 16;
-			var tag = string.Create( 4, (directory, at), static ( chars, s ) =>
-			{
-				for ( var c = 0; c < 4; c++ )
-					chars[c] = (char)s.directory[s.at + c];
-			} );
+			var tag = new string( new char[] { (char)directory[at], (char)directory[at + 1], (char)directory[at + 2], (char)directory[at + 3] } );
 			_tables[tag] = (U32( directory, at + 8 ), checked((int)U32( directory, at + 12 )));
 		}
 
