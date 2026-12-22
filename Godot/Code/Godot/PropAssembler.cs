@@ -47,6 +47,21 @@ public sealed class PropGeometry
 }
 
 /// <summary>
+/// The properties a scene sets on nodes inside a scene it places (Godot's editable children), by the node's path in that
+/// scene; their resources resolve in the outer scene's file.
+/// </summary>
+public sealed class SceneOverrides( IGodotResourceFile file, string filePath )
+{
+	public Dictionary<string, SceneNode> Nodes { get; } = [];
+
+	/// <summary>The material the outer scene puts on a mesh's surface, or null where it leaves it.</summary>
+	internal MaterialInfo Material( GodotResources resources, string nodePath, int surface ) =>
+		Nodes.TryGetValue( nodePath, out var node ) && (node["material_override"] ?? node[$"material/{surface}"]) is GdResourceRef material
+			? PropAssembler.ResolveMaterial( resources, file, filePath, material )
+			: null;
+}
+
+/// <summary>
 /// Turns a prop scene (<c>Entities/Props/Toilet.tscn</c>) into geometry: walks its nodes with their transforms,
 /// collects visible <c>MeshInstance</c> surfaces with their materials, and the collision shapes of its bodies.
 /// Instanced child scenes are followed a few levels deep.
@@ -55,7 +70,10 @@ public static class PropAssembler
 {
 	const int MaxInstanceDepth = 4;
 
-	public static PropGeometry Assemble( GodotResources resources, string scenePath )
+	public static PropGeometry Assemble( GodotResources resources, string scenePath ) => Assemble( resources, scenePath, null );
+
+	/// <param name="overrides">What a level placing the scene changes on the nodes inside it (its editable children), or null.</param>
+	public static PropGeometry Assemble( GodotResources resources, string scenePath, SceneOverrides overrides )
 	{
 		var geometry = new PropGeometry();
 
@@ -65,11 +83,11 @@ public static class PropAssembler
 			return geometry;
 		}
 
-		AddScene( resources, scene, scenePath, GdMath.Identity, geometry, 0, isInstance: false );
+		AddScene( resources, scene, scenePath, GdMath.Identity, geometry, 0, isInstance: false, overrides );
 		return geometry;
 	}
 
-	static void AddScene( GodotResources resources, IGodotResourceFile scene, string scenePath, GdTransform rootTransform, PropGeometry geometry, int depth, bool isInstance )
+	static void AddScene( GodotResources resources, IGodotResourceFile scene, string scenePath, GdTransform rootTransform, PropGeometry geometry, int depth, bool isInstance, SceneOverrides overrides = null )
 	{
 		var transforms = new Dictionary<string, GdTransform>();
 		var hidden = new HashSet<string>();
@@ -121,7 +139,7 @@ public static class PropAssembler
 			switch ( node.Type )
 			{
 				case "MeshInstance":
-					AddMeshInstance( resources, scene, scenePath, node, world, geometry );
+					AddMeshInstance( resources, scene, scenePath, node, world, geometry, overrides );
 					break;
 
 				case "CollisionShape":
@@ -135,7 +153,8 @@ public static class PropAssembler
 
 	static float Length( float x, float y, float z ) => MathF.Sqrt( x * x + y * y + z * z );
 
-	internal static void AddMeshInstance( GodotResources resources, IGodotResourceFile scene, string scenePath, SceneNode node, GdTransform world, PropGeometry geometry )
+	internal static void AddMeshInstance( GodotResources resources, IGodotResourceFile scene, string scenePath, SceneNode node, GdTransform world, PropGeometry geometry,
+		SceneOverrides overrides = null )
 	{
 		if ( node["mesh"] is not GdResourceRef meshRef )
 			return;
@@ -164,7 +183,10 @@ public static class PropAssembler
 		{
 			var surface = surfaces[s];
 
-			var material = SurfaceMaterial( resources, scene, scenePath, node, meshRef, meshFile, surface, s );
+			var material = overrides?.Material( resources, node.Path, s )
+				?? SurfaceMaterial( resources, scene, scenePath, node, meshRef, meshFile, surface, s );
+			if ( material.Triplanar )
+				surface = ProjectUvs( surface, material );
 
 			// A billboard ignores its node's rotation (and its scale, unless keep_scale): its mesh is kept upright in its
 			// own axes around the node's origin, and the level turns it to the camera each frame.
@@ -218,6 +240,51 @@ public static class PropAssembler
 		}
 	}
 
+	/// <summary>
+	/// UVs for a triplanar material, from the positions in the mesh's own space as SpatialMaterial's triplanar_texture()
+	/// takes them. It blends the three projections by the normal; here each triangle takes the one it faces most, which is
+	/// the same on flat-sided things like the casino's lettering. Triangles stop sharing vertices.
+	/// </summary>
+	static MeshSurface ProjectUvs( MeshSurface surface, MaterialInfo material )
+	{
+		var count = surface.Indices.Length / 3 * 3;
+		var positions = new GdVector3[count];
+		var normals = surface.Normals is null ? null : new GdVector3[count];
+		var colors = surface.Colors is null ? null : new GdColor[count];
+		var uvs = new GdVector2[count];
+		var indices = new int[count];
+		var (scale, offset) = (material.TriplanarScale, material.TriplanarOffset);
+
+		for ( var t = 0; t < count; t += 3 )
+		{
+			for ( var i = t; i < t + 3; i++ )
+			{
+				var from = surface.Indices[i];
+				indices[i] = i;
+				positions[i] = surface.Positions[from];
+				if ( normals is not null ) normals[i] = surface.Normals[from];
+				if ( colors is not null ) colors[i] = surface.Colors[from];
+			}
+
+			var (a, b, c) = (positions[t], positions[t + 1], positions[t + 2]);
+			var (ux, uy, uz) = (b.X - a.X, b.Y - a.Y, b.Z - a.Z);
+			var (vx, vy, vz) = (c.X - a.X, c.Y - a.Y, c.Z - a.Z);
+			var nx = MathF.Abs( uy * vz - uz * vy );
+			var ny = MathF.Abs( uz * vx - ux * vz );
+			var nz = MathF.Abs( ux * vy - uy * vx );
+
+			for ( var i = t; i < t + 3; i++ )
+			{
+				var x = positions[i].X * scale.X + offset.X;
+				var y = -(positions[i].Y * scale.Y + offset.Y);
+				var z = positions[i].Z * scale.Z + offset.Z;
+				uvs[i] = nz >= nx && nz >= ny ? new GdVector2( x, y ) : ny >= nx ? new GdVector2( x, z ) : new GdVector2( -z, y );
+			}
+		}
+
+		return new MeshSurface { Positions = positions, Normals = normals, Colors = colors, Uv = uvs, Indices = indices, Material = surface.Material };
+	}
+
 	/// <summary>A mesh instance's material for one surface: material_override, then the instance's per-surface material, then the mesh's own.</summary>
 	internal static MaterialInfo SurfaceMaterial( GodotResources resources, IGodotResourceFile scene, string scenePath, SceneNode node,
 		GdResourceRef meshRef, IGodotResourceFile meshFile, MeshSurface surface, int index )
@@ -231,7 +298,7 @@ public static class PropAssembler
 		return MaterialInfo.Default;
 	}
 
-	static MaterialInfo ResolveMaterial( GodotResources resources, IGodotResourceFile context, string contextPath, GdResourceRef reference )
+	internal static MaterialInfo ResolveMaterial( GodotResources resources, IGodotResourceFile context, string contextPath, GdResourceRef reference )
 	{
 		var (material, file) = resources.Resolve( context, reference );
 		var key = reference.External ? reference.Path : $"{contextPath}#{reference.LocalId}";

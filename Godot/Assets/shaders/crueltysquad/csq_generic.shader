@@ -29,6 +29,9 @@ public struct CrueltySquadSurface : ISurface
 	[Group( "Rendering" ), Range( 0, 1 )] float Metalness = 0;   // Godot metallic
 
 	[Group( "Emission" ), Color] float3 EmissionColor = float3( 0, 0, 0 );
+	[Group( "Emission" )] Texture2D EmissionTexture;            // added to the colour, times the energy (0: no texture)
+	[Group( "Emission" )] float EmissionTextureEnergy = 0;
+	[Group( "Emission" )] bool EmissionFiltered = false;
 
 	// Night_Cycle's darkness (Paradise, under the street): the share of the baked ambient light and sun the level has
 	// turned off (linear light), and the direction towards the sun, which casts no shadows there.
@@ -55,6 +58,11 @@ public struct CrueltySquadSurface : ISurface
 		o.Roughness = Roughness;
 		o.Unlit = Unshaded;
 		o.Emission = EmissionColor;
+		if ( EmissionTextureEnergy > 0 )
+		{
+			float3 glow = EmissionFiltered ? i.Sample( EmissionTexture, CsqUv( i ), CsqSmoothWrap ).rgb : i.Sample( EmissionTexture, CsqUv( i ), CsqPointWrap ).rgb;
+			o.Emission += glow * EmissionTextureEnergy;
+		}
 	}
 
 	// The share of a probe's light the darkness has turned off: the ambient, and the sun's lambert on each face of the

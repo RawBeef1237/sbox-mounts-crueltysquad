@@ -373,7 +373,7 @@ sealed class GodotLevelLoader : SceneLoader<CrueltySquadMount>
 
 	/// <summary>
 	/// A model of this level asked for by name (a reload of the level, from s&box's cached copy): brushes are
-	/// <c>brush/{name}.vmdl</c>, the fixed props' solid parts <c>fixed/{scene}.vmdl</c> and their leaves
+	/// <c>brush/{name}.vmdl</c>, spinning props <c>spinner/{node path}.vmdl</c>, the fixed props' solid parts <c>fixed/{scene}.vmdl</c> and their leaves
 	/// <c>billboardN/{scene}.vmdl</c>, all built again from the game files.
 	/// </summary>
 	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
@@ -402,6 +402,12 @@ sealed class GodotLevelLoader : SceneLoader<CrueltySquadMount>
 				// The engine asks in lower case (entity_67_door for entity_67_Door).
 				var brush = Level().Brushes.FirstOrDefault( b => string.Equals( b.Name, rest, StringComparison.OrdinalIgnoreCase ) );
 				return brush is null ? null : BrushModel( brush, name );
+			}
+
+			if ( kind == "spinner" )
+			{
+				var spinner = Level().Instances.FirstOrDefault( i => string.Equals( i.NodePath, rest, StringComparison.OrdinalIgnoreCase ) );
+				return spinner is null ? null : SpinnerModel( spinner, name );
 			}
 
 			// A fixed prop's pieces, named with this level's path in front.
@@ -811,6 +817,27 @@ sealed class GodotLevelLoader : SceneLoader<CrueltySquadMount>
 		go.Enabled = true;
 	}
 
+	/// <summary>
+	/// A placed scene that spins (Rotator_Y.gd: the Fatberg Casino's signs), in the materials this level gives it.
+	/// </summary>
+	bool BuildSpinner( LevelInstance instance, Transform transform, GameObject parent )
+	{
+		if ( SpinnerModel( instance, $"{Path}/spinner/{instance.NodePath}.vmdl" ) is not { } model )
+			return false;
+
+		var go = new GameObject( false, instance.Name ?? "spinner" ) { Parent = parent, WorldTransform = transform };
+		go.AddComponent<ModelRenderer>().Model = model;
+		var collider = go.AddComponent<ModelCollider>();
+		collider.Model = model;
+		collider.Static = false;
+		go.AddComponent<CrueltySquadRotator>().Speed = -(instance.SpinSpeed ?? 1) * 180f / MathF.PI;
+		go.Enabled = true;
+		return true;
+	}
+
+	Model SpinnerModel( LevelInstance instance, string name ) =>
+		PropModels.Build( Host, name, PropAssembler.Assemble( Host.GodotFiles, instance.ScenePath, instance.Overrides ), movable: true );
+
 	int BuildInstances( LevelDescription level )
 	{
 		var placedProps = 0;
@@ -881,6 +908,13 @@ sealed class GodotLevelLoader : SceneLoader<CrueltySquadMount>
 			{
 				BuildCopLight( instance, transform, props );
 				placedProps++;
+				continue;
+			}
+
+			if ( instance.SpinSpeed is not null )
+			{
+				if ( BuildSpinner( instance, transform, props ) )
+					placedProps++;
 				continue;
 			}
 

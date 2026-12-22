@@ -30,6 +30,18 @@ public sealed class LevelInstance
 	public string ScenePath { get; init; }
 	public GdTransform Transform { get; init; }
 	public Dictionary<string, object> Properties { get; init; }
+
+	/// <summary>Its node's path in the level, unlike its name the only one.</summary>
+	public string NodePath { get; init; }
+
+	/// <summary>What the level changes on nodes inside the scene, or null.</summary>
+	public SceneOverrides Overrides { get; set; }
+
+	/// <summary>
+	/// For a scene whose root runs Rotator_Y.gd (fatberg.tscn, the casino's signs): the radians a second it turns, as
+	/// the level or the scene sets it. Null for one that doesn't.
+	/// </summary>
+	public float? SpinSpeed { get; init; }
 }
 
 public enum LevelLightKind { Directional, Omni, Spot }
@@ -157,6 +169,7 @@ public static class LevelAssembler
 		var hidden = new HashSet<string>();
 		var bodyType = new Dictionary<string, string>();
 		var brushes = new Dictionary<string, LevelBrush>();
+		var instances = new Dictionary<string, LevelInstance>();
 		string qodotRoot = null;
 
 		foreach ( var node in scene.Nodes )
@@ -214,13 +227,30 @@ public static class LevelAssembler
 					continue;
 				}
 
-				level.Instances.Add( new LevelInstance
+				instances[path] = new LevelInstance
 				{
 					Name = node.Name,
+					NodePath = path,
 					ScenePath = instance.Path,
 					Transform = world,
 					Properties = node.Properties,
-				} );
+					SpinSpeed = SpinSpeed( resources, instance.Path, node ),
+				};
+				level.Instances.Add( instances[path] );
+				continue;
+			}
+
+			// No type and no scene: changes to a node inside a placed scene.
+			if ( node.Type is null && parentPath is not null )
+			{
+				for ( var outer = parentPath; outer is not null; outer = outer.LastIndexOf( '/' ) is > 0 and var cut ? outer[..cut] : null )
+				{
+					if ( !instances.TryGetValue( outer, out var owner ) )
+						continue;
+					owner.Overrides ??= new SceneOverrides( scene, level.ScenePath );
+					owner.Overrides.Nodes[path[(outer.Length + 1)..]] = node;
+					break;
+				}
 				continue;
 			}
 
@@ -268,6 +298,22 @@ public static class LevelAssembler
 			level.Warnings.AddRange( brush.Geometry.Warnings );
 
 		return level;
+	}
+
+	static float? SpinSpeed( GodotResources resources, string scenePath, SceneNode placed )
+	{
+		if ( resources.Load( scenePath ) is not TextResource { Nodes.Count: > 0 } scene
+			|| scene.Nodes[0]["script"] is not GdResourceRef { External: true, Path: { } script }
+			|| !script.EndsWith( "/Rotator_Y.gd", StringComparison.OrdinalIgnoreCase ) )
+			return null;
+		return (placed["rotation_speed"] ?? scene.Nodes[0]["rotation_speed"]) switch
+		{
+			double d => (float)d,
+			float f => f,
+			long l => l,
+			int i => i,
+			_ => 1,
+		};
 	}
 
 	/// <summary>The brush a node's geometry belongs to: its Qodot entity, or "misc" for meshes outside the map.</summary>

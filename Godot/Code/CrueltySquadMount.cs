@@ -419,6 +419,12 @@ public sealed partial class CrueltySquadMount : BaseGameMount
 				// The game's own values: polished floors are mirrors in it too (metallic 1, roughness 0-0.1).
 				material.Set( "Roughness", Math.Clamp( info.Roughness, 0, 1 ) );
 				material.Set( "Metalness", Math.Clamp( info.Metallic, 0, 1 ) );
+				if ( info.EmissionEnabled && GetTexture( info.EmissionTexture ) is { } glow )
+				{
+					material.Set( "EmissionTexture", glow );
+					material.Set( "EmissionFiltered", IsFiltered( info.EmissionTexture ) );
+					material.Set( "EmissionTextureEnergy", info.EmissionEnergy );
+				}
 				if ( !info.Unshaded )
 					CrueltySquadProbeLighting.Track( material );
 			}

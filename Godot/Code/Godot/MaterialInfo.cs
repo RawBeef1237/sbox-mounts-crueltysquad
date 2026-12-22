@@ -44,7 +44,14 @@ public sealed class MaterialInfo
 
 	/// <summary>Opacity taken from the colour, <c>ALPHA = (ALBEDO.g + ALBEDO.r) * n</c> (the game's water); 0 when unused.</summary>
 	public float AlphaFromColor { get; set; }
+
+	/// <summary>
+	/// uv1_triplanar: textured from its position in its own space along each axis, not by its UVs. The scale and offset
+	/// are per axis then, so <see cref="UvScale"/> and <see cref="UvOffset"/> stay out of it (PropAssembler makes the UVs).
+	/// </summary>
 	public bool Triplanar { get; set; }
+	public GdVector3 TriplanarScale { get; set; } = new( 1, 1, 1 );
+	public GdVector3 TriplanarOffset { get; set; }
 
 	public bool EmissionEnabled { get; set; }
 	public GdColor Emission { get; set; }
@@ -111,10 +118,17 @@ public sealed class MaterialInfo
 				info.UvScale = material.Get( "uv1_scale", new GdVector3( 1, 1, 1 ) );
 				info.UvOffset = material.Get( "uv1_offset", new GdVector3() );
 				info.Triplanar = material.GetBool( "uv1_triplanar" );
+				if ( info.Triplanar )
+				{
+					(info.TriplanarScale, info.TriplanarOffset) = (info.UvScale, info.UvOffset);
+					(info.UvScale, info.UvOffset) = (new GdVector3( 1, 1, 1 ), new GdVector3());
+				}
 				info.EmissionEnabled = material.GetBool( "emission_enabled" );
 				info.Emission = material.Get( "emission", new GdColor( 0, 0, 0, 1 ) );
 				info.EmissionEnergy = material.GetFloat( "emission_energy", 1 );
-				info.EmissionTexture = TexturePath( material["emission_texture"] );
+				// Added to the emission colour; a texture that multiplies it (emission_operator 1) isn't used by the game.
+				if ( material.GetInt( "emission_operator" ) == 0 )
+					info.EmissionTexture = TexturePath( material["emission_texture"] );
 				info.Roughness = material.GetFloat( "roughness", 1 );
 				info.Metallic = material.GetFloat( "metallic", 0 );
 				info.BillboardMode = material.GetInt( "params_billboard_mode" );
