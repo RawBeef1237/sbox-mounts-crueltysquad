@@ -116,6 +116,22 @@ public sealed class PckArchive : IDisposable
 		return data;
 	}
 
+	/// <summary>Reads part of a file.</summary>
+	public byte[] Read( PckEntry entry, long offset, int length )
+	{
+		if ( offset < 0 || length < 0 || offset + length > entry.Size )
+			throw new ArgumentOutOfRangeException( nameof( offset ), $"{entry.Path} is {entry.Size} bytes; {length} at {offset} is outside it." );
+		var data = new byte[length];
+
+		lock ( _lock )
+		{
+			_stream.Position = entry.Offset + offset;
+			_stream.ReadExactly( data, 0, length );
+		}
+
+		return data;
+	}
+
 	/// <summary>Reads a file as UTF-8 text, or null if the pack doesn't contain it.</summary>
 	public string ReadText( string path ) => Read( path ) is { } data ? Encoding.UTF8.GetString( data ) : null;
 

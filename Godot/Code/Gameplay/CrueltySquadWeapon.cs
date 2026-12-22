@@ -713,11 +713,10 @@ public sealed partial class CrueltySquadWeapon : BaseCombatWeapon
 		painter.Line( At( x - 20, 360 ), At( x + 20, 360 ) );
 		painter.Line( At( x - 20, tip ), At( x + 20, tip ) );
 
-		// draw_string() puts the baseline at (x, 360): gamefont, 16 px with 4 px between letters (Notification_Label's).
+		// draw_string() puts the baseline at (x, 360): gamefont, 16 px with 4 px between letters (Notification_Label's), whose
+		// baseline is 12 px down.
 		painter.Stroke = Stroke.None;
-		painter.Fill = green;
-		painter.TextStyle = TextStyle.Default with { FontName = "gamefont", FontSize = 16 * scale.y, LetterSpacing = 4 * scale.x, Color = green };
-		painter.Text( "Reload", new Rect( At( x, 360 - 14 ), new Vector2( 200 * scale.x, 20 * scale.y ) ) );
+		CrueltySquadHudText.Reload.Draw( painter, At( x, 360 - 12 ), scale, green );
 	}
 
 	protected override void OnShootEffects( ShotEffect shot )

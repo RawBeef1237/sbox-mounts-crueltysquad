@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.IO.Compression;
 using CrueltySquad.Godot;
 
+if ( args.Length > 1 && args[0] == "--font" ) { Fonts.Run( args[1..] ); return 0; }
+
 // Usage: Harness <crueltysquad.pck> <output folder>
 var pckPath = args[0];
 var outDir = args[1];

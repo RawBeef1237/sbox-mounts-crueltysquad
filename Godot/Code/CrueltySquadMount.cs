@@ -125,6 +125,10 @@ public sealed partial class CrueltySquadMount : BaseGameMount
 		foreach ( var kind in MaterialSurfaces.All )
 			context.Add( ResourceType.GameResource, CrueltySquadSurfaceLoader.PathFor( kind ), new CrueltySquadSurfaceLoader( kind ) );
 
+		foreach ( var text in CrueltySquadHudText.All )
+			if ( Pack.Contains( text.Font ) )
+				context.Add( ResourceType.Texture, text.Path, new HudTextLoader( text ) { Flags = ResourceFlags.DeveloperOnly } );
+
 		// Weapons: each gun's first-person and world models, the prefabs around them, and the spawnable weapon.
 		var weapons = 0;
 		if ( Pack.Entries.Any( e => e.Path.Equals( CrueltySquadWeapons.RigScene, StringComparison.OrdinalIgnoreCase ) ) )

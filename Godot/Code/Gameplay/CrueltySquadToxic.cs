@@ -118,9 +118,8 @@ public sealed partial class CrueltySquadToxic : Component
 		var size = Screen.Size;
 		var scale = new Vector2( size.x / 1280f, size.y / 720f );
 		var origin = new Vector2( size.x / 8f, size.y / 10f ) + new Vector2( 256 * scale.x, 0 );
-		var big = new TextRendering.Scope( "TOXIC CRISIS", new Color( 0.658824f, 0.988235f, 0 ), 82 * scale.y, "MingLiU-ExtB" );
-		var small = new TextRendering.Scope( "FLUSHING BIOLOGICAL SYSTEMS", new Color( 0.682353f, 0.360784f, 0 ), 39 * scale.y, "MingLiU-ExtB" );
-		camera.Hud.DrawText( big, origin, TextFlag.LeftTop );
-		camera.Hud.DrawText( small, origin + new Vector2( 0, 83 * scale.y ), TextFlag.LeftTop );
+		using var painter = camera.BeginHud();
+		CrueltySquadHudText.ToxicCrisis.Draw( painter, origin, scale, new Color( 0.658824f, 0.988235f, 0 ) );
+		CrueltySquadHudText.Flushing.Draw( painter, origin + new Vector2( 0, 83 * scale.y ), scale, new Color( 0.682353f, 0.360784f, 0 ) );
 	}
 }
